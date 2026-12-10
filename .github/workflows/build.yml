@@ -1,0 +1,22 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Build
+        run: |
+          xcodebuild \
+            -project Clearspace.xcodeproj \
+            -target Clearspace \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO \
+            build
