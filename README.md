@@ -10,14 +10,17 @@ Built with SwiftUI for macOS 14 Sonoma and later.
 
 ## Screenshots
 
-_Screenshots coming soon._
+**Overview:** free space at a glance, what's ready to clean, and your upkeep schedule.
 
-<!--
-Add images under docs/screenshots/ and reference them here, e.g.
-![Overview](docs/screenshots/overview.png)
-![Clean Up](docs/screenshots/cleanup.png)
-![Menu bar](docs/screenshots/menubar.png)
--->
+![Clearspace Overview screen](docs/screenshots/overview.png)
+
+**Clean Up:** every category is grouped by safety and can be reviewed before anything is removed.
+
+![Clearspace Clean Up screen](docs/screenshots/cleanup.png)
+
+**Schedule:** reminders, automatic cleaning and low-space alerts.
+
+![Clearspace Schedule screen](docs/screenshots/schedule.png)
 
 ## Features
 
