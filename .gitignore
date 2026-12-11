@@ -1,6 +1,44 @@
+# macOS
 .DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+
+# Xcode
 build/
 DerivedData/
 *.xcuserstate
 xcuserdata/
 *.xcworkspace/xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcarchive
+*.xcresult
+timeline.xctimeline
+playground.xcworkspace
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Signing and secrets: never commit these
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.xcconfig.local
+Local.xcconfig
+.env
+.env.*
+AuthKey_*.p8
+
+# Release output
+*.dmg
+*.zip
+*.pkg

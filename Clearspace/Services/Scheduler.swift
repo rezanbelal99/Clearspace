@@ -13,7 +13,7 @@ final class Scheduler {
 
     func start() {
         guard activity == nil else { return }
-        let activity = NSBackgroundActivityScheduler(identifier: "com.rezanbelal.Clearspace.maintenance")
+        let activity = NSBackgroundActivityScheduler(identifier: "app.clearspace.Clearspace.maintenance")
         activity.repeats = true
         activity.interval = 60 * 60
         activity.tolerance = 15 * 60
