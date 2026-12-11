@@ -43,7 +43,7 @@ enum CleanupCatalog {
     /// Top-level items that are never touched, even inside an allowed root.
     /// These are caches that system services rely on and that are expensive or risky to rebuild.
     static let protectedNames: Set<String> = [
-        Bundle.main.bundleIdentifier ?? "com.rezanbelal.Clearspace",
+        Bundle.main.bundleIdentifier ?? "app.clearspace.Clearspace",
         "com.apple.bird",
         "com.apple.cloudd",
         "CloudKit",
