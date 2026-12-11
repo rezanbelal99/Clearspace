@@ -36,17 +36,18 @@ Deleting files is the riskiest thing this app does, so the defaults are conserva
 5. **Review before removing.** Every item is listed with its size and a Show in Finder button, and can be unticked. Cleaning always asks for confirmation in the main window.
 6. **Automation is limited.** Automatic cleaning and the menu bar's one-click Clean only touch *Safe* categories. Backups and archives are never removed automatically.
 7. **Symlinks are never followed** when measuring or removing.
+8. **Strategies.** Each category has a `CleanupStrategy`: `files` (FileManager, Trash or delete), `adminFiles` (one `rm` as root behind the standard macOS administrator prompt via `osascript`, held to that category's own roots) and `simulatorRuntimes` (`xcrun simctl runtime delete`, only for runtimes simctl still lists, followed by `simctl delete unavailable`). The last two are always permanent and never run automatically.
+9. **Blocking apps.** Docker's disk image and Claude's VM are only cleaned while their app is quit; the scan marks them blocked and `Cleaner` re-checks right before removal.
 
 ## Sandbox, Full Disk Access and distribution
 
 - **Not sandboxed.** A sandboxed app can't read `~/Library/Caches` or `~/Library/Developer` of other apps, so App Sandbox is off. This means Clearspace can't ship on the Mac App Store; distribute it as a Developer ID–signed, notarized app (hardened runtime is already on).
 - **Full Disk Access is optional.** Most categories work without it. Device backups and a few protected caches need it; the app detects this and shows a banner that opens the right System Settings pane.
-- **System-level clutter** (`/Library/Caches`, `/private/var/folders`, local Time Machine snapshots, swap) needs admin rights. That would require a privileged helper registered via `SMAppService.daemon` and is planned for a later phase.
+- **System-level clutter** needs admin rights. The simulator dyld cache is removed through the standard administrator prompt. Local Time Machine snapshots and `/private/var/folders` are still out of scope.
 
 ## Roadmap
 
 - Privileged helper for system caches and `tmutil` local snapshot thinning
-- `xcrun simctl delete unavailable` for stale simulators
 - Large & old files finder (Downloads, installers)
 - Widget for Notification Center
 - Unit tests for `Scanner` and `Cleaner.isAllowed`

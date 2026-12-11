@@ -8,8 +8,55 @@ struct Scanner: Sendable {
     var protectedNames: Set<String> = CleanupCatalog.protectedNames
 
     func scan(_ category: CleanupCategory) -> CategoryScan {
+        var result: CategoryScan
+        switch category.strategy {
+        case .files, .adminFiles:
+            result = scanFiles(category)
+        case .simulatorRuntimes:
+            result = scanRuntimes(category)
+        }
+        result.blockedBy = Shell.runningApp(category.blockingApps)?.name
+        return result
+    }
+
+    private func scanRuntimes(_ category: CleanupCategory) -> CategoryScan {
+        let runtimes = SimulatorRuntimes.list()
+        var newestPerPlatform: [String: String] = [:]
+        for runtime in runtimes {
+            let current = newestPerPlatform[runtime.platform] ?? ""
+            if runtime.version.compare(current, options: .numeric) == .orderedDescending {
+                newestPerPlatform[runtime.platform] = runtime.version
+            }
+        }
+        let items = runtimes.filter { $0.size > 0 }.map { runtime in
+            var label = "\(runtime.platform) \(runtime.version) (\(runtime.build))"
+            // "SimRuntime.iOS-27-2-iPhone19-4" is a runtime built for one device model only.
+            let parts = (runtime.runtimeIdentifier.components(separatedBy: ".").last ?? "").components(separatedBy: "-")
+            if parts.dropFirst().contains(where: { $0.contains(where: \.isLetter) }) {
+                label += " · for one device model"
+            }
+            label += runtime.deviceCount == 1 ? " · 1 simulator" : " · \(runtime.deviceCount) simulators"
+            return ScannedItem(
+                url: runtime.path,
+                size: runtime.size,
+                lastModified: runtime.lastUsed,
+                label: label,
+                removalToken: runtime.identifier,
+                includedByDefault: runtime.version != newestPerPlatform[runtime.platform]
+            )
+        }
+        return CategoryScan(
+            categoryID: category.id,
+            items: items.sorted { $0.size > $1.size },
+            skippedRecentCount: 0,
+            isInaccessible: false
+        )
+    }
+
+    private func scanFiles(_ category: CleanupCategory) -> CategoryScan {
         let fm = FileManager.default
-        let cutoff = recentThreshold > 0 ? Date().addingTimeInterval(-recentThreshold) : nil
+        let threshold = category.honorsRecentSkip ? recentThreshold : 0
+        let cutoff = threshold > 0 ? Date().addingTimeInterval(-threshold) : nil
         var items: [ScannedItem] = []
         var skippedRecent = 0
         var inaccessible = false
