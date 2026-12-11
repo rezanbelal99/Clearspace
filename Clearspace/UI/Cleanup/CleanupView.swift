@@ -25,7 +25,7 @@ struct CleanupView: View {
             } header: {
                 SectionTitle(
                     title: "Safe to remove",
-                    detail: "Rebuilt automatically by apps and tools. Eligible for automatic cleaning."
+                    detail: "Rebuilt automatically by apps and tools. Automatic cleaning skips anything that needs your password."
                 )
             }
 
@@ -36,7 +36,7 @@ struct CleanupView: View {
             } header: {
                 SectionTitle(
                     title: "Review before removing",
-                    detail: "Your own files. Never cleaned automatically."
+                    detail: "Your own data, or things that take a while to get back. Never cleaned automatically."
                 )
             }
         }
@@ -60,15 +60,29 @@ struct CleanupView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(removalMode == .trash
-                 ? "Items go to the Trash, so you can put them back. Space is freed when you empty the Trash."
-                 : "Items are removed right away and can't be restored.")
+            Text(confirmationMessage)
         }
         .sheet(isPresented: $showResult) {
             if let result = model.lastResult {
                 CleanResultSheet(result: result)
             }
         }
+    }
+
+    private var confirmationMessage: String {
+        var lines: [String] = [
+            removalMode == .trash
+                ? "Items go to the Trash, so you can put them back. Space is freed when you empty the Trash."
+                : "Items are removed right away and can't be restored.",
+        ]
+        let permanent = model.selectedPermanentTotal
+        if permanent > 0, removalMode == .trash {
+            lines.append("\(ByteFormat.string(permanent)) of simulator runtimes and system caches can't go to the Trash and will be deleted permanently.")
+        }
+        if model.selectedNeedsAdmin {
+            lines.append("macOS will ask for your administrator password.")
+        }
+        return lines.joined(separator: "\n\n")
     }
 
     private var actionBar: some View {
@@ -152,6 +166,7 @@ private struct CategoryRow: View {
         let scan = model.scan(for: category)
         let size = model.selectedSize(of: category)
         let hasItems = !(scan?.items.isEmpty ?? true)
+        let blockedBy = scan?.blockedBy
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
@@ -161,7 +176,7 @@ private struct CategoryRow: View {
                 ))
                 .toggleStyle(.checkbox)
                 .labelsHidden()
-                .disabled(!hasItems)
+                .disabled(!hasItems || blockedBy != nil)
 
                 IconTile(symbol: category.symbol, tint: category.tint.color, size: 32)
 
@@ -172,6 +187,12 @@ private struct CategoryRow: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
+                    if let note = category.note {
+                        Label(note, systemImage: category.needsAdmin ? "lock.fill" : "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(category.safety == .review ? Color.orange : Color.secondary)
+                            .lineLimit(2)
+                    }
                 }
 
                 Spacer(minLength: 12)
@@ -213,6 +234,11 @@ private struct CategoryRow: View {
             } else {
                 Text("—").foregroundStyle(.tertiary)
             }
+        } else if let app = scan?.blockedBy, scan?.items.isEmpty == false {
+            Label("Quit \(app) to clean", systemImage: "xmark.octagon")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .help("\(app) is using this data. Quit it, then scan again.")
         } else if scan?.isInaccessible == true && scan?.items.isEmpty == true {
             Label("No access", systemImage: "lock.fill")
                 .font(.callout)
@@ -314,13 +340,17 @@ private struct CleanResultSheet: View {
                 .symbolEffect(.bounce, value: result.date)
 
             VStack(spacing: 6) {
-                Text(result.mode == .trash ? "Moved to Trash" : "Space freed")
+                let trashed = result.removedBytes - result.freedBytes
+                Text(trashed > 0 ? "Cleaned" : "Space freed")
                     .font(.title2.weight(.semibold))
                 SizeText(bytes: result.removedBytes, size: 34)
-                Text(result.mode == .trash
-                     ? "Empty the Trash to reclaim this space."
-                     : "\(result.removedCount) items removed.")
+                Text(trashed == 0
+                     ? "\(result.removedCount) items removed."
+                     : result.freedBytes == 0
+                        ? "Moved to the Trash. Empty the Trash to reclaim this space."
+                        : "\(ByteFormat.string(result.freedBytes)) freed now. Empty the Trash to reclaim the other \(ByteFormat.string(trashed)).")
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
 
             if !result.failures.isEmpty {
@@ -341,7 +371,7 @@ private struct CleanResultSheet: View {
             }
 
             HStack {
-                if result.mode == .trash {
+                if result.removedBytes > result.freedBytes {
                     Button("Open Trash") {
                         NSWorkspace.shared.open(CleanupCatalog.home.appendingPathComponent(".Trash"))
                     }

@@ -38,11 +38,17 @@ Add images under docs/screenshots/ and reference them here, e.g.
 | Xcode Derived Data | `~/Library/Developer/Xcode/DerivedData` | Safe |
 | Device Support Files | `~/Library/Developer/Xcode/*DeviceSupport` | Safe |
 | Simulator Caches | `~/Library/Developer/CoreSimulator/Caches` | Safe |
-| Package Manager Caches | `~/.npm/_cacache`, `~/.gradle/caches` | Safe |
+| Package Manager Caches | `~/.npm/_cacache`, `~/.gradle/caches`, `~/.nuget/packages`, pnpm, Bun, Cargo, uv, Prisma | Safe |
+| Simulator System Cache | `/Library/Developer/CoreSimulator/Caches/dyld` | Safe, asks for admin password, never automatic |
 | Xcode Archives | `~/Library/Developer/Xcode/Archives` | Review |
+| Simulator Runtimes | `xcrun simctl runtime list` (stored in `/System/Library/AssetsV2`) | Review, deleted permanently via `simctl`; newest version per platform starts unticked |
+| Docker Disk Image | `~/Library/Containers/com.docker.docker/Data/vms/0/data` | Review, only while Docker is quit |
+| Claude Desktop VM | `~/Library/Application Support/Claude/vm_bundles` | Review, only while Claude is quit |
 | iPhone & iPad Backups | `~/Library/Application Support/MobileSync/Backup` | Review (needs Full Disk Access) |
 
-All locations are resolved from the current user's home folder at runtime. Nothing is hardcoded to a specific machine or account.
+These are the big hidden parts of "System Data" on a developer Mac: simulator runtimes and Docker's disk image alone are often 30–60 GB.
+
+User locations are resolved from the current user's home folder at runtime. Nothing is hardcoded to a specific machine or account.
 
 ## Safety: what it deletes and how
 
@@ -50,12 +56,14 @@ Deleting files is the riskiest thing a cleaner does, so Clearspace is conservati
 
 - **Only known folders.** Clearspace only ever removes the *direct children* of the folders listed above, never the folders themselves and never anything elsewhere. Every path is re-checked against that list immediately before removal, and symlinks are never followed.
 - **Protected caches are never touched.** iCloud, CloudKit, account and HomeKit caches and a few other system-service caches are excluded even though they live in `~/Library/Caches`.
-- **Moves to Trash by default.** The default removal mode is *Move to Trash*, so anything can be put back. Disk space is freed when you empty the Trash. *Delete Immediately* (permanent, not recoverable) is an opt-in setting.
+- **Moves to Trash by default.** For files in your home folder, the default removal mode is *Move to Trash*, so anything can be put back. Disk space is freed when you empty the Trash. *Delete Immediately* (permanent, not recoverable) is an opt-in setting.
+- **Some removals are always permanent.** Simulator runtimes are removed with `xcrun simctl runtime delete`, and the simulator system cache is removed as administrator after the standard macOS password prompt. Neither can go to the Trash, both are clearly marked, and neither ever runs automatically.
+- **Apps must be quit.** Docker's disk image and the Claude desktop VM are only removed while those apps are not running, and this is re-checked right before removal.
 - **Skips items in use.** Items modified in the last 24 hours are skipped by default.
 - **Confirmation required in the main window.** Cleaning from the main window always shows a confirmation dialog with the total size and removal mode before anything is touched.
-- **Safe vs Review.** *Safe* categories hold data that apps and tools regenerate on their own. *Review* categories (Xcode archives, device backups) can hold things you still want: they are never selected by default, never cleaned automatically or from the menu bar, and can only be removed from the main window after you confirm.
-- **Automation is limited.** Automatic cleaning and the menu bar's one-click Clean only ever touch the *Safe* categories you've selected, using your chosen removal mode (Trash by default).
-- **No system files.** Clearspace runs as your user and does not touch `/System`, `/Library`, `/private/var` or Time Machine snapshots.
+- **Safe vs Review.** *Safe* categories hold data that apps and tools regenerate on their own. *Review* categories (archives, simulator runtimes, Docker and VM images, device backups) can hold things you still want: they are never selected by default, never cleaned automatically or from the menu bar, and can only be removed from the main window after you confirm.
+- **Automation is limited.** Automatic cleaning and the menu bar's one-click Clean only ever touch the *Safe* categories you've selected that don't need a password, using your chosen removal mode (Trash by default).
+- **No other system files.** Apart from the simulator caches and runtimes above, Clearspace runs as your user and does not touch `/System`, `/Library`, `/private/var` or Time Machine snapshots.
 
 You use Clearspace at your own risk; see the [license](LICENSE). If you rely on anything in a *Review* category (for example a device backup), keep another copy.
 
