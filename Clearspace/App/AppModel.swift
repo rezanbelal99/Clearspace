@@ -30,6 +30,8 @@ final class AppModel {
     /// Individual items the user unticked while reviewing. Kept for the session only.
     var excludedItems: Set<URL> = []
 
+    /// Every item seen this session, so items unticked by default stay as the user left them.
+    @ObservationIgnored private var seenItems: Set<URL> = []
     @ObservationIgnored private var scheduler: Scheduler?
     @ObservationIgnored private var started = false
 
@@ -58,7 +60,8 @@ final class AppModel {
     }
 
     func includedItems(in category: CleanupCategory) -> [ScannedItem] {
-        (scans[category.id]?.items ?? []).filter { !excludedItems.contains($0.url) }
+        guard let scan = scans[category.id], scan.blockedBy == nil else { return [] }
+        return scan.items.filter { !excludedItems.contains($0.url) }
     }
 
     func selectedSize(of category: CleanupCategory) -> Int64 {
@@ -77,9 +80,22 @@ final class AppModel {
             .reduce(0) { $0 + selectedSize(of: $1) }
     }
 
-    /// Selected categories that are safe for one-click and automatic cleaning.
+    /// Selected categories that are safe for one-click and automatic cleaning: user-owned,
+    /// rebuildable, no password, nothing permanent.
     var safeSelectedIDs: Set<String> {
-        Set(categories.filter { $0.safety == .safe && selectedCategoryIDs.contains($0.id) }.map(\.id))
+        Set(categories.filter { $0.isAutoCleanable && selectedCategoryIDs.contains($0.id) }.map(\.id))
+    }
+
+    /// Selected categories that will ask for an administrator password.
+    var selectedNeedsAdmin: Bool {
+        categories.contains { $0.needsAdmin && isSelected($0) && selectedSize(of: $0) > 0 }
+    }
+
+    /// Selected bytes that are deleted permanently whatever the removal mode.
+    var selectedPermanentTotal: Int64 {
+        categories
+            .filter { $0.isAlwaysPermanent && isSelected($0) }
+            .reduce(0) { $0 + selectedSize(of: $1) }
     }
 
     var safeSelectedTotal: Int64 {
@@ -128,6 +144,10 @@ final class AppModel {
 
         scans = results
         excludedItems = excludedItems.filter { url in results.values.contains { $0.items.contains { $0.url == url } } }
+        for item in results.values.flatMap(\.items) where !seenItems.contains(item.url) {
+            seenItems.insert(item.url)
+            if !item.includedByDefault { excludedItems.insert(item.url) }
+        }
         lastScanDate = .now
         phase = .idle
     }
@@ -137,14 +157,15 @@ final class AppModel {
     func clean(categoryIDs: Set<String>? = nil, mode: RemovalMode = Preferences.removalMode) async -> CleanResult {
         guard phase == .idle else { return CleanResult(mode: mode) }
         let ids = categoryIDs ?? selectedCategoryIDs
-        let items = categories
+        let groups = categories
             .filter { ids.contains($0.id) }
-            .flatMap { includedItems(in: $0) }
-        guard !items.isEmpty else { return CleanResult(mode: mode) }
+            .map { (category: $0, items: includedItems(in: $0)) }
+            .filter { !$0.items.isEmpty }
+        guard !groups.isEmpty else { return CleanResult(mode: mode) }
 
         phase = .cleaning
         let result = await Task.detached(priority: .userInitiated) {
-            Cleaner(mode: mode).remove(items)
+            Cleaner(mode: mode).remove(groups)
         }.value
 
         lastResult = result

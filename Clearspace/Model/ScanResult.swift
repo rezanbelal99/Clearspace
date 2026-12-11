@@ -6,9 +6,16 @@ struct ScannedItem: Identifiable, Hashable, Sendable {
     let size: Int64
     /// Newest modification date found anywhere inside the item.
     let lastModified: Date?
+    /// A friendlier name than the file name, such as "iOS 26.1 (23B86)".
+    var label: String? = nil
+    /// What the removal tool needs to identify the item, such as a simulator runtime identifier.
+    var removalToken: String? = nil
+    /// False for items that are usually worth keeping, such as the newest runtime of a platform.
+    /// They are listed unticked the first time they are seen.
+    var includedByDefault: Bool = true
 
     var id: URL { url }
-    var name: String { url.lastPathComponent }
+    var name: String { label ?? url.lastPathComponent }
 }
 
 struct CategoryScan: Sendable {
@@ -18,6 +25,8 @@ struct CategoryScan: Sendable {
     var skippedRecentCount: Int
     /// True when at least one root exists but could not be read (usually missing Full Disk Access).
     var isInaccessible: Bool
+    /// Name of a running app that has to be quit before this category can be cleaned.
+    var blockedBy: String? = nil
 
     var totalSize: Int64 { items.reduce(0) { $0 + $1.size } }
 }
@@ -34,6 +43,9 @@ struct CleanResult: Sendable {
     var failures: [CleanFailure] = []
     var mode: RemovalMode = .trash
     var date: Date = .now
+    /// Part of `removedBytes` deleted permanently, so already free (runtimes, admin items,
+    /// or everything in Delete Immediately mode).
+    var freedBytes: Int64 = 0
 }
 
 enum RemovalMode: String, CaseIterable, Identifiable, Sendable {
